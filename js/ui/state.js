@@ -13,6 +13,7 @@ function readPrefs() {
 export const HOME_SECTIONS = {
   acciones: 'Lo importante hoy',
   hero: 'Tarjeta de comisión',
+  ingresos: 'Tus ingresos del mes',
   alegria: 'Alegría: tu parte del mes',
   uber: 'Uber Moto del mes',
   accesos: 'Accesos rápidos',
@@ -41,6 +42,8 @@ const cleanOrder = (o) => {
   const valid = Array.isArray(o) ? o.filter((k) => HOME_SECTIONS[k]) : [];
   // Secciones nuevas: el cuadrito de Alegría va justo después de la comisión.
   if (valid.length && !valid.includes('alegria')) valid.splice(valid.includes('hero') ? valid.indexOf('hero') + 1 : 0, 0, 'alegria');
+  // 3.13: los ingresos del mes van justo después de la tarjeta de comisión.
+  if (valid.length && !valid.includes('ingresos')) valid.splice(valid.includes('hero') ? valid.indexOf('hero') + 1 : 0, 0, 'ingresos');
   // 3.8: Uber Moto va justo después de Alegría.
   if (valid.length && !valid.includes('uber')) valid.splice(valid.indexOf('alegria') + 1, 0, 'uber');
   return [...new Set([...valid, ...DEFAULT_HOME])];

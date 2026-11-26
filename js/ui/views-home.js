@@ -7,10 +7,15 @@ import { localDate } from '../core/dates.js';
 import { icon } from './icons.js';
 import { inactiveClients } from '../domain/clients.js';
 import { getState } from '../store/store.js';
-import { confirmDialog, empty, esc, exec, money, pill, progress, stat } from './dom.js';
+import { coMark, confirmDialog, empty, esc, exec, money, pill, progress, stat } from './dom.js';
 import { HOME_SECTIONS, ui } from './state.js';
 import { alegriaCard } from './alegria-link.js';
 import { motoCard } from './views-moto.js';
+import { motoPeriod } from '../domain/moto.js';
+import { alegriaConfig } from './alegria-link.js';
+import { commissionSummary } from '../domain/commissions.js';
+import { previousPeriod } from '../core/dates.js';
+import { ACTIVE_COMPANY_IDS } from '../domain/schema.js';
 import { isActiveSale } from '../domain/ledger.js';
 import { lastOrderFor } from '../domain/pricing.js';
 import { userAvatar } from './personalize.js';
@@ -23,15 +28,15 @@ const coName = (id) => (id ? S().companies[id]?.name : 'General');
 function projectionBlock(t) {
   const p = thresholdProjection(getState(), 'nogal', t.period, localDate());
   if (!p?.current) return '';
-  if (p.unlocked) return `<div class="proj ok">🚀 Umbral superado. Todo lo que vendas este mes comisiona.</div>`;
-  if (!p.cumulative) return `<div class="proj">📈 Aún no hay ventas este mes. Para llegar a ${money(p.threshold)} necesitas en promedio <b>${money(Math.ceil(p.threshold / p.daysInMonth))}</b> por día.</div>`;
-  return `<div class="proj ${p.reachDate ? 'ok' : 'warn'}">📈 Ritmo actual: <b>${money(p.pace)}</b> por día (día ${p.day} de ${p.daysInMonth}).<br>${p.reachDate ? `A este ritmo llegas a los $70 M el <b>${formatDate(p.reachDate)}</b>.` : `A este ritmo cierras el mes en <b>${money(p.projected)}</b>: no alcanzarías.`}${p.neededPerDay ? ` Para llegar necesitas <b>${money(p.neededPerDay)}</b> por día en los ${p.remainingDays} días que quedan.` : ''}</div>`;
+  if (p.unlocked) return `<div class="proj ok">${icon('trend', { size: 16 })} Umbral superado. Todo lo que vendas este mes comisiona.</div>`;
+  if (!p.cumulative) return `<div class="proj">${icon('trend', { size: 16 })} Aún no hay ventas este mes. Para llegar a ${money(p.threshold)} necesitas en promedio <b>${money(Math.ceil(p.threshold / p.daysInMonth))}</b> por día.</div>`;
+  return `<div class="proj ${p.reachDate ? 'ok' : 'warn'}">${icon('trend', { size: 16 })} Ritmo actual: <b>${money(p.pace)}</b> por día (día ${p.day} de ${p.daysInMonth}).<br>${p.reachDate ? `A este ritmo llegas a los $70 M el <b>${formatDate(p.reachDate)}</b>.` : `A este ritmo cierras el mes en <b>${money(p.projected)}</b>: no alcanzarías.`}${p.neededPerDay ? ` Para llegar necesitas <b>${money(p.neededPerDay)}</b> por día en los ${p.remainingDays} días que quedan.` : ''}</div>`;
 }
 
 export function thresholdCard(t, { compact = false } = {}) {
   if (!t) return '';
   return `<section class="panel threshold ${t.unlocked ? 'unlocked' : 'locked'}">
-    <div class="panel-head"><div><h2>🌰 Umbral mensual · Frutos del Nogal</h2><p class="muted">${periodLabel(t.period)} · base: ${t.thresholdBase === 'total' ? 'total con IVA' : 'ventas antes de IVA'}</p></div>${pill(t.unlocked ? 'Desbloqueado' : 'Acumulando', t.unlocked ? 'ok' : 'warn')}</div>
+    <div class="panel-head"><div><h2>${coMark('nogal')}Umbral mensual · Frutos del Nogal</h2><p class="muted">${periodLabel(t.period)} · base: ${t.thresholdBase === 'total' ? 'total con IVA' : 'ventas antes de IVA'}</p></div>${pill(t.unlocked ? 'Desbloqueado' : 'Acumulando', t.unlocked ? 'ok' : 'warn')}</div>
     <div class="th-row"><div><small>Ventas acumuladas</small><b>${money(t.cumulative)}</b></div><div><small>Umbral</small><b>${money(t.threshold)}</b></div><div><small>Falta</small><b>${money(t.missing)}</b></div><div><small>Avance</small><b>${t.pct.toFixed(1)} %</b></div></div>
     ${progress(t.pct, t.unlocked ? 'ok' : '')}
     ${t.unlocked ? `<p class="muted small">Desbloqueado el ${formatDateTime(t.unlock.unlockedAt)} con ${esc(t.unlock.triggerNumber)}: toda la comisión del mes, desde el primer peso, quedó lista para liquidar.</p>` : `<div class="th-wait"><small>Comisión acumulada en espera</small><b>${money(t.waiting || 0)}</b><small>Se desbloquea completa cuando el mes llegue a ${money(t.threshold)}. Si no llega, no se paga.</small></div>`}
@@ -44,11 +49,12 @@ export function thresholdCard(t, { compact = false } = {}) {
   </section>`;
 }
 
+const AG_ICON = { cobro: 'cash', promesa: 'check', seguimiento: 'phone', despacho: 'package', pedido: 'clipboard', cotizacion: 'quote', visita: 'pin', llamada: 'phone', recuperacion: 'repeat' };
 export function agendaList(items, limit = 50) {
   if (!items.length) return empty('🌿', 'Nada pendiente en esta vista', 'Programa tareas o fechas de seguimiento y aquí verás cobros, promesas, despachos y visitas.', '<button class="btn btn-primary" data-act="new-task">＋ Programar tarea</button>');
   const label = (it) => (it.days < 0 ? `Vencido hace ${-it.days} día(s)` : it.days === 0 ? 'Hoy' : it.days === 1 ? 'Mañana' : `En ${it.days} días`);
   return `<ul class="agenda">${items.slice(0, limit).map((it) => `<li class="agenda-item ${it.days < 0 ? 'late' : it.days === 0 ? 'today' : ''}">
-    <span class="ag-icon" aria-hidden="true">${it.icon}</span>
+    <span class="ag-icon" aria-hidden="true">${icon(AG_ICON[it.type] || 'calendar', { size: 18 })}</span>
     <div class="ag-main"><a href="${it.documentId ? `#/doc/${it.documentId}` : it.clientId ? `#/cliente/${it.clientId}` : '#/agenda'}" class="ag-title">${esc(it.title)}</a>
       <div class="ag-meta">${esc(label(it))} · ${formatDate(it.date)}${it.companyId ? ` · ${esc(coName(it.companyId))}` : ''}${it.amount ? ` · <b>${money(it.amount)}</b>` : ''}</div>
       ${it.detail ? `<div class="ag-meta">${esc(it.detail)}</div>` : ''}
@@ -207,16 +213,16 @@ export function renderHome() {
   const agenda = buildAgenda(s, ui.scope);
   const urgent = agenda.filter((x) => x.days <= 0);
   const alerts = [];
-  if (s.meta.migratedFrom === 'v1' && !s.settings.migrationSeen) alerts.push(`<div class="notice info">📦 Tus datos de la versión anterior se migraron (${s.meta.migrationReport?.clients || 0} clientes, ${s.meta.migrationReport?.orders || 0} pedidos, ${s.meta.migrationReport?.payments || 0} abonos). <a href="#/datos">Ver informe de migración</a></div>`);
-  if (cos.includes('nogal') && !s.settings.policy?.nogal?.confirmed && s.commissions.some((c) => c.companyId === 'nogal' && c.status === 'generada')) alerts.push('<div class="notice warn">⚖️ Hay comisiones de Frutos del Nogal pendientes. Confirma la política de cálculo antes de liquidarlas. <a href="#/comisiones?co=nogal">Revisar</a></div>');
-  if (d.total.unapplied > 0) alerts.push(`<div class="notice info">💵 Tienes ${money(d.total.unapplied)} en pagos sin aplicar a ninguna cuenta. <a href="#/cartera?tab=sinaplicar">Aplicarlos</a></div>`);
+  if (s.meta.migratedFrom === 'v1' && !s.settings.migrationSeen) alerts.push(`<div class="notice info">Tus datos de la versión anterior se migraron (${s.meta.migrationReport?.clients || 0} clientes, ${s.meta.migrationReport?.orders || 0} pedidos, ${s.meta.migrationReport?.payments || 0} abonos). <a href="#/datos">Ver informe de migración</a></div>`);
+  if (cos.includes('nogal') && !s.settings.policy?.nogal?.confirmed && s.commissions.some((c) => c.companyId === 'nogal' && c.status === 'generada')) alerts.push('<div class="notice warn">Hay comisiones de Frutos del Nogal pendientes. Confirma la política de cálculo antes de liquidarlas. <a href="#/comisiones?co=nogal">Revisar</a></div>');
+  if (d.total.unapplied > 0) alerts.push(`<div class="notice info">Tienes ${money(d.total.unapplied)} en pagos sin aplicar a ninguna cuenta. <a href="#/cartera?tab=sinaplicar">Aplicarlos</a></div>`);
 
   const goalCards = cos.map((co) => {
     const p = d.per[co];
     const g = p.goal;
     const pctS = g.sales ? (p.salesNet / g.sales) * 100 : 0;
     const pctC = g.collection ? (p.collected / g.collection) * 100 : 0;
-    return `<article class="goal-card"><h3>${s.companies[co].icon} ${esc(s.companies[co].name)}</h3>
+    return `<article class="goal-card"><h3>${coMark(co)}${esc(s.companies[co].name)}</h3>
       <div class="goal-line"><span>Ventas del mes (antes de IVA)</span><b>${money(p.salesNet)}</b></div>${g.sales ? `${progress(pctS, pctS >= 100 ? 'ok' : '')}<small class="muted">Meta ${money(g.sales)} · ${pctS.toFixed(0)} %</small>` : '<small class="muted">Sin meta de ventas · <a href="#/metas">definir</a></small>'}
       <div class="goal-line"><span>Recaudado del mes</span><b>${money(p.collected)}</b></div>${g.collection ? `${progress(pctC, pctC >= 100 ? 'ok' : '')}<small class="muted">Meta ${money(g.collection)} · ${pctC.toFixed(0)} %</small>` : '<small class="muted">Sin meta de recaudo</small>'}
     </article>`;
@@ -228,6 +234,7 @@ export function renderHome() {
     acciones: () => actionCards(s, agenda, d, cos),
     hero: () => hero(s, d, cos),
     alegria: () => alegriaCard(),
+    ingresos: () => incomeCard(s),
     uber: () => motoCard(),
     accesos: () => `<div class="quick-tiles"><button class="quick-tile" data-act="quick-log">${icon('zap')}Registro rápido</button><button class="quick-tile" data-act="new-doc" data-kind="pedido">${icon('clipboard')}Pedido</button><button class="quick-tile" data-act="pay">${icon('cash')}Cobro</button><button class="quick-tile" data-act="search">${icon('search')}Buscar</button></div>`,
     indicadores: () => `<div class="stats">
@@ -239,7 +246,7 @@ export function renderHome() {
     ${stat('Comisiones pendientes', money(d.total.commissionPending), `Pagadas: ${money(d.total.commissionPaid)}`)}
   </div>`,
     umbral: () => (cos.includes('nogal') ? thresholdCard(d.per.nogal.threshold, { compact: true }) : ''),
-    agenda: () => `<section class="panel"><div class="panel-head"><div><h2>Agenda de hoy</h2><p class="muted">${urgent.length} vencida(s) o para hoy · ${agenda.length} en los próximos 7 días</p></div><a class="btn btn-plain btn-small" href="#/agenda">Ver todo</a></div>${agendaList(agenda, 8)}</section>`,
+    agenda: () => `<section class="panel"><div class="panel-head"><div><h2>Agenda</h2><p class="muted">${urgent.length} vencida(s) o para hoy · ${agenda.length} en los próximos 7 días</p></div><a class="btn btn-plain btn-small" href="#/agenda">Ver todo</a></div>${agendaList(agenda.filter((x) => x.days >= 0), 4)}${agenda.some((x) => x.days >= 0) ? '' : '<p class="muted small">Lo vencido está arriba, en “Lo importante hoy”.</p>'}</section>`,
     metas: () => `<section class="panel"><div class="panel-head"><h2>Metas del mes</h2><a class="btn btn-plain btn-small" href="#/metas">Configurar</a></div><div class="goal-grid">${goalCards}</div></section>`,
     clientes: () => `<div class="two-col">
     <section class="panel"><div class="panel-head"><h2>Clientes más importantes</h2><small class="muted">Ventas últimos 12 meses</small></div>${tops.length ? `<ol class="rank">${tops.map((t) => `<li><a href="#/cliente/${t.clientId}">${esc(s.clients.find((c) => c.id === t.clientId)?.tradeName)}</a><b>${money(t.total)}</b></li>`).join('')}</ol>` : '<p class="muted">Aún no hay ventas registradas.</p>'}</section>
@@ -265,5 +272,35 @@ export function renderAgenda(params) {
 function notificationsPanel() {
   const s = S();
   const supported = 'Notification' in globalThis;
-  return `<section class="panel"><h2>Avisos</h2><p class="muted">${supported ? 'Los avisos del navegador se muestran al abrir la app si hay tareas vencidas o para hoy. No hay notificaciones en segundo plano garantizadas en esta versión web.' : 'Este navegador no admite avisos.'}</p>${supported ? `<button class="btn btn-plain btn-small" data-act="notifications">${s.settings.notifications ? '🔔 Avisos activados' : '🔔 Activar avisos'}</button>` : ''}</section>`;
+  return `<section class="panel"><h2>Avisos</h2><p class="muted">${supported ? 'Los avisos del navegador se muestran al abrir la app si hay tareas vencidas o para hoy. No hay notificaciones en segundo plano garantizadas en esta versión web.' : 'Este navegador no admite avisos.'}</p>${supported ? `<button class="btn btn-plain btn-small" data-act="notifications">${s.settings.notifications ? 'Avisos activados' : 'Activar avisos'}</button>` : ''}</section>`;
+}
+
+/** Tus ingresos del mes (3.13): comisiones de cada empresa, Uber y tu parte de Alegría, frente al mes anterior. */
+export function monthIncome(s, period) {
+  const rows = [];
+  for (const co of ACTIVE_COMPANY_IDS) {
+    const c = commissionSummary(s, { companyId: co, period });
+    const waiting = s.commissions.filter((x) => x.companyId === co && x.period === period && x.status === 'bloqueada' && x.pendingThreshold).reduce((a, x) => a + x.amount, 0);
+    rows.push({ key: co, label: `Comisión ${s.companies[co].name}`, amount: c.generated, note: waiting ? `${money(waiting)} en espera del umbral` : '' });
+  }
+  const m = motoPeriod(s, period);
+  if (m.days.length || m.expenses.length) rows.push({ key: 'uber', label: 'Uber Moto (libre)', amount: m.net, note: m.daysWorked ? `${m.daysWorked} día${m.daysWorked === 1 ? '' : 's'} trabajado${m.daysWorked === 1 ? '' : 's'}` : '' });
+  const ale = alegriaConfig();
+  const am = ale.clave ? (ale.cache?.meses || []).find((x) => x.mes === period) : null;
+  if (am) rows.push({ key: 'alegria', label: 'Alegría (tu parte)', amount: am.parte, note: '' });
+  return { rows, total: rows.reduce((a, r) => a + r.amount, 0) };
+}
+
+function incomeCard(s) {
+  const period = localDate().slice(0, 7);
+  const cur = monthIncome(s, period);
+  const prev = monthIncome(s, previousPeriod(period));
+  const diff = cur.total - prev.total;
+  const mes = (p) => periodLabel(p).split(' ')[0];
+  return `<section class="panel income" aria-label="Tus ingresos de ${esc(mes(period))}">
+    <div class="panel-head"><h2>Tus ingresos de ${esc(mes(period))}</h2>${prev.total ? `<span class="pill ${diff >= 0 ? 'ok' : 'warn'}">${diff >= 0 ? '+' : '−'}${money(Math.abs(diff))} vs ${esc(mes(previousPeriod(period)))}</span>` : ''}</div>
+    <p class="income-total">${money(cur.total)}</p>
+    <ul class="income-rows">${cur.rows.map((r) => `<li><span>${r.key === 'uber' ? icon('bike', { size: 16 }) : r.key === 'alegria' ? icon('star', { size: 16 }) : coMark(r.key)}${esc(r.label)}${r.note ? `<small>${esc(r.note)}</small>` : ''}</span><b class="${r.amount < 0 ? 'danger' : ''}">${money(r.amount)}</b></li>`).join('')}</ul>
+    <p class="muted small">Comisiones generadas en el mes (pendientes, liquidadas o pagadas); Uber después de gasolina y gastos.</p>
+  </section>`;
 }

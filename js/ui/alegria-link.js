@@ -85,7 +85,7 @@ export function alegriaCard() {
   const cur = meses.find((m) => m.mes === thisMonth());
   const prev = meses.find((m) => m.mes < thisMonth());
   const v = cur?.parte ?? 0;
-  return `<a class="ale-card" href="#/alegria"><span class="ale-paw" aria-hidden="true">🐾</span><span class="ale-main"><small>Alegría · tu parte de ${esc(periodLabel(thisMonth()).split(' ')[0])}</small><b class="${v < 0 ? 'danger' : ''}">${v < 0 ? 'Pérdida ' : ''}${money(Math.abs(v))}</b>
+  return `<a class="ale-card" href="#/alegria"><span class="ale-paw" aria-hidden="true">${icon('star', { size: 20 })}</span><span class="ale-main"><small>Alegría · tu parte de ${esc(periodLabel(thisMonth()).split(' ')[0])}</small><b class="${v < 0 ? 'danger' : ''}">${v < 0 ? 'Pérdida ' : ''}${money(Math.abs(v))}</b>
     <small>${cur ? `Utilidad del negocio ${money(cur.utilidad)}` : 'Aún sin ventas este mes'}${prev ? ` · ${esc(periodLabel(prev.mes).split(' ')[0])}: ${money(prev.parte)}` : ''}</small></span>
     ${typeof c.cache?.saldo === 'number' ? `<span class="ale-side"><small>${c.cache.saldo >= 0 ? 'Te deben' : 'Debes'}</small><b>${money(Math.abs(c.cache.saldo))}</b></span>` : ''}</a>
     ${c.error ? `<p class="muted small">No se pudo actualizar (${esc(c.error)}). Se muestra lo último que llegó.</p>` : ''}`;

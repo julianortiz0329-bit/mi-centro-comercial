@@ -17,7 +17,8 @@ import { simulateSaleCommission } from '../domain/commissions.js';
 import { ACTIVE_COMPANY_IDS, ACTIVITY_TYPES, CLIENT_STATUSES, DOC_KINDS, PAYMENT_METHODS } from '../domain/schema.js';
 import { fillTemplate, normalizePhone, smsLink, telLink, templateVars, waLink } from '../domain/whatsapp.js';
 import { getState, run } from '../store/store.js';
-import { $, $$, bindMoneyPreviews, confirmDialog, errorMessage, esc, exec, field, haptic, money, openModal, readMoney, requestId, toast } from './dom.js';
+import { coMark, $, $$, bindMoneyPreviews, confirmDialog, errorMessage, esc, exec, field, haptic, money, openModal, readMoney, requestId, toast } from './dom.js';
+import { icon } from './icons.js';
 import { navigate, ui } from './state.js';
 
 const S = () => getState();
@@ -234,12 +235,12 @@ export function clientForm(existing = null, opts = {}) {
   const categories = [...new Set(s.clients.map((x) => x.category).filter(Boolean))];
   const termsFor = (co) => {
     const t = c.terms?.[co] || {};
-    return `<fieldset class="sub full"><legend>${s.companies[co].icon} ${s.companies[co].name}</legend><div class="grid2">
+    return `<fieldset class="sub full"><legend>${coMark(co)}${s.companies[co].name}</legend><div class="grid2">
       ${field({ name: `term_${co}`, label: 'Condición de pago general', type: 'select', value: t.termDays ?? '', options: [{ value: '', label: `General (${s.settings.defaultTermDays} días)` }, { value: '0', label: 'Contado' }, { value: '7', label: '7 días' }, { value: '15', label: '15 días' }, { value: '30', label: '30 días' }, { value: '45', label: '45 días' }, { value: '60', label: '60 días' }, ...(t.termDays != null && ![0, 7, 15, 30, 45, 60].includes(t.termDays) ? [{ value: String(t.termDays), label: `${t.termDays} días` }] : [])] })}
       ${field({ name: `limit_${co}`, label: 'Cupo de crédito (opcional)', type: 'money', value: t.creditLimit || '', help: '0 o vacío = sin cupo definido.' })}</div></fieldset>`;
   };
   const importer = existing ? '' : `<div class="import-bar full">
-      <div class="ib-row"><label class="btn btn-secondary btn-small">📄 Leer RUT (PDF)<input type="file" accept="application/pdf,.pdf" data-rut hidden></label><button type="button" class="btn btn-secondary btn-small" data-paste>${'📋'} Pegar datos</button>${canPickContacts() ? '<button type="button" class="btn btn-plain btn-small" data-pick-contact>👤 Desde mis contactos</button>' : ''}</div>
+      <div class="ib-row"><label class="btn btn-secondary btn-small">${icon('file', { size: 16 })} Leer RUT (PDF)<input type="file" accept="application/pdf,.pdf" data-rut hidden></label><button type="button" class="btn btn-secondary btn-small" data-paste>${'📋'} Pegar datos</button>${canPickContacts() ? '<button type="button" class="btn btn-plain btn-small" data-pick-contact>👤 Desde mis contactos</button>' : ''}</div>
       <small class="muted">Sube el <b>RUT en PDF</b> que te mandó el cliente, o copia en WhatsApp su número o mensaje y toca <b>Pegar datos</b>. También puedes compartir el RUT, un mensaje o un contacto de WhatsApp directo a esta app.</small>
       <div class="ib-paste" hidden><textarea name="pasteText" rows="4" placeholder="Pega aquí el mensaje, el número o los datos del cliente"></textarea><button type="button" class="btn btn-primary btn-small" data-apply-paste>Usar estos datos</button></div>
       ${opts.sourceText ? `<details class="ib-source" open><summary>Datos recibidos de WhatsApp</summary><p class="pre">${esc(opts.sourceText.slice(0, 600))}</p></details>` : ''}
@@ -258,7 +259,7 @@ export function clientForm(existing = null, opts = {}) {
     ${field({ name: 'city', label: 'Ciudad', value: c.city })}
     ${field({ name: 'address', label: 'Dirección', value: c.address })}
     ${field({ name: 'directions', label: 'Ubicación o indicaciones de visita', value: c.directions, full: true })}
-    <div class="field full"><label>Empresas relacionadas <span class="req">*</span></label><div class="checks">${ACTIVE_COMPANY_IDS.map((co) => `<label class="check"><input type="checkbox" name="co_${co}" ${c.companyIds.includes(co) ? 'checked' : ''}> ${s.companies[co].icon} ${s.companies[co].name}</label>`).join('')}</div></div>
+    <div class="field full"><label>Empresas relacionadas <span class="req">*</span></label><div class="checks">${ACTIVE_COMPANY_IDS.map((co) => `<label class="check"><input type="checkbox" name="co_${co}" ${c.companyIds.includes(co) ? 'checked' : ''}> ${coMark(co)}${s.companies[co].name}</label>`).join('')}</div></div>
     <div class="field"><label>Categoría</label><input name="category" list="catlist" value="${esc(c.category)}" placeholder="Ej. Mayorista, tienda, revendedor"><datalist id="catlist">${categories.map((x) => `<option value="${esc(x)}">`).join('')}</datalist></div>
     ${field({ name: 'status', label: 'Estado comercial', type: 'select', value: c.status, options: Object.entries(CLIENT_STATUSES).map(([value, label]) => ({ value, label })) })}
     ${field({ name: 'nextVisit', label: 'Próxima visita', type: 'date', value: c.nextVisit || '' })}
@@ -368,7 +369,7 @@ function lineRow(l) {
     <input type="hidden" name="productId" value="${esc(l.productId || '')}"><input type="hidden" name="presentation" value="${esc(l.presentation || '')}"><input type="hidden" name="contentQty" value="${esc(l.contentQty ?? '')}"><input type="hidden" name="contentUnit" value="${esc(l.contentUnit ?? '')}"><input type="hidden" name="listPrice" value="">
     <p class="lr-note" data-price-note hidden></p>
     <p class="lr-info" data-line-info></p>
-    <button type="button" class="icon-btn lr-del" data-del-line aria-label="Quitar línea">🗑</button>
+    <button type="button" class="icon-btn lr-del" data-del-line aria-label="Quitar línea">${icon('x', { size: 16 })}</button>
   </div>`;
 }
 
@@ -552,9 +553,9 @@ export function documentForm(kind, opts = {}) {
         if (t && co) {
           const sim = simulateSaleCommission(S(), { companyId: co, date: $('[name=date]', form).value || localDate(), net: t.net, total: t.total, saleMode: $('[name=saleMode]', form).value || src?.saleMode });
           if (!sim) simEl.innerHTML = '';
-          else if (sim.missingMode) simEl.innerHTML = '<b>💰 Comisión estimada:</b> elige la modalidad (mayorista o normal) para calcularla.';
-          else if (sim.kind === 'recaudo') simEl.innerHTML = `<b>💰 Comisión estimada:</b> ${money(sim.collection)} cuando cobres el total (6 % de ${money(sim.collectionBase)}). ${esc(sim.note)}`;
-          else simEl.innerHTML = `<b>💰 Comisión estimada${kind === 'venta' ? '' : ' si se factura hoy'}:</b> venta ${money(sim.sale)} + cobro ${money(sim.collection)} = <b>${money(sim.sale + sim.collection)}</b>${sim.onHold ? ' <span class="pill warn">en espera</span>' : ''}<br><small>${esc(sim.note.replace(/(\d{4,})/g, (n) => money(Number(n))))} El cobro sigue al mes de la venta.</small>`;
+          else if (sim.missingMode) simEl.innerHTML = '<b>Comisión estimada:</b> elige la modalidad (mayorista o normal) para calcularla.';
+          else if (sim.kind === 'recaudo') simEl.innerHTML = `<b>Comisión estimada:</b> ${money(sim.collection)} cuando cobres el total (6 % de ${money(sim.collectionBase)}). ${esc(sim.note)}`;
+          else simEl.innerHTML = `<b>Comisión estimada${kind === 'venta' ? '' : ' si se factura hoy'}:</b> venta ${money(sim.sale)} + cobro ${money(sim.collection)} = <b>${money(sim.sale + sim.collection)}</b>${sim.onHold ? ' <span class="pill warn">en espera</span>' : ''}<br><small>${esc(sim.note.replace(/(\d{4,})/g, (n) => money(Number(n))))} El cobro sigue al mes de la venta.</small>`;
         } else simEl.innerHTML = '';
         $('[data-totals]', form).innerHTML = t ? `<div><span>Subtotal</span><b>${money(t.gross)}</b></div><div><span>Descuentos</span><b>− ${money(t.discount)}</b></div><div><span>Valor antes de IVA</span><b>${money(t.net)}</b></div><div><span>IVA</span><b>${money(t.iva)}</b></div><div class="grand"><span>Total</span><b>${money(t.total)}</b></div>` : '<p class="muted">Completa cantidades y precios válidos para ver los totales.</p>';
       };

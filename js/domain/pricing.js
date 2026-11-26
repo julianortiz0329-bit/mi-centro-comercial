@@ -21,11 +21,15 @@ export function lastPriceFor(s, { clientId, companyId, productId, description = 
 }
 
 /** Lista de últimos precios por producto para la ficha del cliente. */
+/** Líneas sin producto que solo resumen una factura ("Venta según informe"): no son precios de un producto. */
+export const isGenericLine = (l) => !l.productId && /^venta (según informe|completa)/i.test(String(l.description || '').trim());
+
 export function clientPriceList(s, { clientId, companyId }) {
   const map = new Map();
   for (const d of s.documents) {
     if (d.clientId !== clientId || d.companyId !== companyId || !VALID(d)) continue;
     for (const l of d.lines) {
+      if (isGenericLine(l)) continue;
       const k = keyOf(l);
       const at = d.occurredAt || d.createdAt;
       const prev = map.get(k);

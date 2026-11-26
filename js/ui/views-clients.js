@@ -2,9 +2,9 @@ import { formatDate, formatDateTime, localDate } from '../core/dates.js';
 import { clientKpis, clientTimeline, inactiveClients, searchClients } from '../domain/clients.js';
 import { CLIENT_STATUSES, ACTIVE_COMPANY_IDS, ACTIVITY_TYPES } from '../domain/schema.js';
 import { normalizePhone, telLink } from '../domain/whatsapp.js';
-import { clientPriceList, lastOrderFor } from '../domain/pricing.js';
+import { clientPriceList, lastOrderFor, isGenericLine } from '../domain/pricing.js';
 import { getState } from '../store/store.js';
-import { empty, esc, money, pill, stat } from './dom.js';
+import { coMark, empty, esc, money, pill, stat } from './dom.js';
 import { icon } from './icons.js';
 import { initials } from './personalize.js';
 import { ui } from './state.js';
@@ -13,7 +13,7 @@ const S = () => getState();
 /** Monto corto para espacios pequeños: $ 1,2 M · $ 450.000. */
 const short = (v) => (Math.abs(v) >= 1e6 ? `$ ${(v / 1e6).toLocaleString('es-CO', { maximumFractionDigits: 1 })} M` : money(v));
 const statusTone = { activo: 'ok', prospecto: 'info', inactivo: '', bloqueado: 'danger' };
-const coChips = (c) => c.companyIds.map((co) => `<span class="co-chip co-${co}">${S().companies[co]?.icon || ''} ${esc(S().companies[co]?.short || co)}</span>`).join('');
+const coChips = (c) => c.companyIds.map((co) => `<span class="co-chip co-${co}">${coMark(co)}${esc(S().companies[co]?.short || co)}</span>`).join('');
 
 export let clientQuery = { q: '', status: '', category: '' };
 
@@ -80,7 +80,7 @@ export function renderClient(id) {
   const kAll = clientKpis(s, c.id, coFilter);
   const timeline = clientTimeline(s, c.id, coFilter).slice(0, 80);
   const phoneOk = normalizePhone(c.whatsapp || c.phone);
-  const tlIcon = { cotizacion: '🧾', pedido: '📝', venta: '🧾', pago: '💵', despacho: '📦', llamada: '📞', no_contactado: '📵', visita: '🚗', whatsapp: '💬', nota: '🗒️', seguimiento: '🔁', promesa: '🤝', recuperacion: '🔁' };
+  const tlIcon = { cotizacion: 'quote', pedido: 'clipboard', venta: 'receipt', pago: 'cash', despacho: 'package', llamada: 'phone', no_contactado: 'phone', visita: 'pin', whatsapp: 'message', nota: 'file', seguimiento: 'repeat', promesa: 'check', recuperacion: 'repeat' };
   const tlLine = (t) => {
     const r = t.ref;
     let detail = '';
@@ -89,7 +89,7 @@ export function renderClient(id) {
     else if (t.kind === 'despacho') detail = esc([r.carrier, r.guide].filter(Boolean).join(' ')) || 'Despacho registrado';
     else detail = esc([r.result, r.promise ? `Promesa ${money(r.promise.amount)} para ${formatDate(r.promise.date)} (${r.promise.status})` : '', r.notes].filter(Boolean).join(' · '));
     const href = ['cotizacion', 'pedido', 'venta'].includes(t.kind) ? `#/doc/${r.id}` : t.kind === 'despacho' ? `#/doc/${r.documentId}` : r.documentId ? `#/doc/${r.documentId}` : '';
-    return `<li><span class="tl-icon" aria-hidden="true">${tlIcon[t.kind] || '•'}</span><div><div class="tl-title">${href ? `<a href="${href}">${esc(t.title)}</a>` : esc(t.title)} ${t.companyId ? `<span class="co-chip co-${t.companyId}">${esc(s.companies[t.companyId]?.short)}</span>` : ''}</div><div class="tl-meta">${formatDateTime(t.at)} · ${detail}</div>${r.type === 'promesa' && r.promise?.status === 'pendiente' ? `<div class="ag-actions"><button class="btn btn-plain btn-xs" data-act="promise-broken" data-id="${r.id}">Marcar incumplida</button></div>` : ''}</div></li>`;
+    return `<li><span class="tl-icon tl-${t.kind}" aria-hidden="true">${icon(tlIcon[t.kind] || 'calendar', { size: 15 })}</span><div><div class="tl-title">${href ? `<a href="${href}">${esc(t.title)}</a>` : esc(t.title)} ${t.companyId ? `<span class="co-chip co-${t.companyId}">${esc(s.companies[t.companyId]?.short)}</span>` : ''}</div><div class="tl-meta">${formatDateTime(t.at)} · ${detail}</div>${r.type === 'promesa' && r.promise?.status === 'pendiente' ? `<div class="ag-actions"><button class="btn btn-plain btn-xs" data-act="promise-broken" data-id="${r.id}">Marcar incumplida</button></div>` : ''}</div></li>`;
   };
   const info = [['Razón social', c.legalName], ['NIT / identificación', c.taxId], ['Contacto', c.contactName], ['Teléfono', c.phone], ['WhatsApp', c.whatsapp], ['Correo', c.email], ['Departamento', c.department], ['Ciudad', c.city], ['Dirección', c.address], ['Indicaciones', c.directions], ['Categoría', c.category], ['Etiquetas', (c.tags || []).join(', ')], ['Próxima visita', c.nextVisit ? formatDate(c.nextVisit) : ''], ['Último contacto', c.lastContact ? formatDate(c.lastContact) : ''], ['Creado', formatDate(c.createdAt)]].filter(([, v]) => v);
   const tone = clientTone(kAll, c);
@@ -111,8 +111,8 @@ export function renderClient(id) {
     </div>
   </section>
   <div class="action-bar">
-    <button class="btn btn-primary" data-act="quick-log" data-client="${c.id}">⚡ Registro rápido</button>
-    ${lastOrders.map(({ co, lo }) => `<button class="btn btn-secondary" data-act="repeat" data-doc="${lo.id}">🔁 Repetir último pedido${perCo.length > 1 ? ` (${esc(s.companies[co].short)})` : ''}</button>`).join('')}
+    <button class="btn btn-primary" data-act="quick-log" data-client="${c.id}">${icon('zap', { size: 16 })} Registro rápido</button>
+    ${lastOrders.map(({ co, lo }) => `<button class="btn btn-secondary" data-act="repeat" data-doc="${lo.id}">${icon('repeat', { size: 16 })} Repetir último pedido${perCo.length > 1 ? ` (${esc(s.companies[co].short)})` : ''}</button>`).join('')}
     <button class="btn btn-secondary" data-act="new-doc" data-kind="venta" data-client="${c.id}">＋ Venta</button>
     <button class="btn btn-secondary" data-act="new-doc" data-kind="cotizacion" data-client="${c.id}">＋ Cotización</button>
     <button class="btn btn-plain" data-act="activity" data-client="${c.id}">Gestión</button>
@@ -121,7 +121,7 @@ export function renderClient(id) {
   </div>
   <div class="stats">${stat('Total vendido', money(kAll.totalSold), `${kAll.salesCount} venta(s)`)}${stat('Total recaudado', money(kAll.collected))}${stat('Saldo pendiente', money(kAll.balance))}${stat('Cartera vencida', money(kAll.overdue), '', kAll.overdue ? 'warn' : '')}${stat('Última compra', kAll.lastPurchase ? formatDate(kAll.lastPurchase) : '—', kAll.frequencyDays ? `Compra cada ~${kAll.frequencyDays} días` : '')}${stat('Próxima acción', kAll.nextAction ? formatDate(kAll.nextAction.date) : '—', kAll.nextAction ? esc(kAll.nextAction.text) : '')}</div>
   ${kAll.unapplied ? `<div class="notice info">Este cliente tiene ${money(kAll.unapplied)} en pagos sin aplicar. <a href="#/cartera?tab=sinaplicar">Aplicar</a></div>` : ''}
-  ${!coFilter && perCo.length > 1 ? `<section class="panel"><h2>Por empresa</h2><div class="table-wrap"><table><thead><tr><th>Empresa</th><th>Vendido</th><th>Recaudado</th><th>Saldo</th><th>Vencido</th><th>Condición</th><th>Cupo</th></tr></thead><tbody>${perCo.map((co) => { const k = clientKpis(s, c.id, co); const t = c.terms?.[co] || {}; return `<tr><td>${s.companies[co].icon} ${esc(s.companies[co].name)}</td><td>${money(k.totalSold)}</td><td>${money(k.collected)}</td><td>${money(k.balance)}</td><td>${money(k.overdue)}</td><td>${t.termDays == null ? 'General' : t.termDays === 0 ? 'Contado' : `${t.termDays} días`}</td><td>${t.creditLimit ? money(t.creditLimit) : '—'}</td></tr>`; }).join('')}</tbody></table></div></section>` : ''}
+  ${!coFilter && perCo.length > 1 ? `<section class="panel"><h2>Por empresa</h2><div class="table-wrap"><table><thead><tr><th>Empresa</th><th>Vendido</th><th>Recaudado</th><th>Saldo</th><th>Vencido</th><th>Condición</th><th>Cupo</th></tr></thead><tbody>${perCo.map((co) => { const k = clientKpis(s, c.id, co); const t = c.terms?.[co] || {}; return `<tr><td>${coMark(co)}${esc(s.companies[co].name)}</td><td>${money(k.totalSold)}</td><td>${money(k.collected)}</td><td>${money(k.balance)}</td><td>${money(k.overdue)}</td><td>${t.termDays == null ? 'General' : t.termDays === 0 ? 'Contado' : `${t.termDays} días`}</td><td>${t.creditLimit ? money(t.creditLimit) : '—'}</td></tr>`; }).join('')}</tbody></table></div></section>` : ''}
   ${perCo.map((co) => { const pl = clientPriceList(s, { clientId: c.id, companyId: co }); return pl.length ? `<section class="panel"><h2>⭐ Precios negociados · ${esc(s.companies[co].name)}</h2><p class="muted small">Último precio que le diste en cotizaciones, pedidos o ventas. Se propone automáticamente al cotizarle.</p><div class="table-wrap"><table><thead><tr><th>Producto</th><th>Último precio</th><th>Lista</th><th>Diferencia</th><th>Fecha</th></tr></thead><tbody>${pl.map((r) => `<tr><td>${esc(r.description)}</td><td>${money(r.unitPrice)}${r.discountPct ? ` <small>(−${r.discountPct} %)</small>` : ''}</td><td>${r.listPrice != null ? money(r.listPrice) : '—'}</td><td>${r.listPrice != null ? `${r.unitPrice < r.listPrice ? '−' : r.unitPrice > r.listPrice ? '+' : ''}${money(Math.abs(r.unitPrice - r.listPrice))}` : '—'}</td><td><a href="#/doc/${r.documentId}">${formatDate(r.date)}</a></td></tr>`).join('')}</tbody></table></div></section>` : ''; }).join('')}
   <div class="two-col">
     <section class="panel"><h2>Línea de tiempo</h2>${timeline.length ? `<ul class="timeline">${timeline.map(tlLine).join('')}</ul>` : '<p class="muted">Sin movimientos todavía.</p>'}</section>
@@ -135,6 +135,7 @@ function favoriteProduct(s, clientId, companyId) {
   for (const d of s.documents) {
     if (d.clientId !== clientId || (companyId && d.companyId !== companyId) || !['venta', 'pedido'].includes(d.kind) || ['anulada', 'cancelado'].includes(d.status)) continue;
     for (const l of d.lines || []) {
+      if (isGenericLine(l)) continue;
       const k = String(l.description || '').split(' · ')[0].trim();
       if (k) count.set(k, (count.get(k) || 0) + 1);
     }

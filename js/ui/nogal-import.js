@@ -97,7 +97,7 @@ export async function openNogalImport(file) {
       ${sec('Devoluciones', '', p.returns.map((r) => `<label class="ni-row"><span><b>Nota ${esc(r.number)} · −${money(r.net)}</b><small>${esc(r.name)}</small></span>${r.options.length > 1 ? `<select data-ret="${esc(r.number)}">${r.options.map((n) => opt(n, `Se resta de la factura ${n}`, r.invoice)).join('')}</select>` : `<small>Se resta de la factura ${esc(r.invoice || '—')}</small>`}</label>`).join(''))}
       ${cuadran.length || devueltas.length ? `<details class="ni-sec"><summary>${cuadran.length} factura(s) ya cuadran${devueltas.length ? ` · ${devueltas.length} devuelta(s) completas` : ''}</summary><ul class="simple">${cuadran.map((x) => `<li>${esc(x.number)} · ${esc(x.clientName)}<small>${esc(x.docNumber)} · ${money(x.net)}</small></li>`).join('')}${devueltas.map((x) => `<li>${esc(x.number)} · ${esc(x.name)}<small>devuelta por completo</small></li>`).join('')}</ul></details>` : ''}
       ${p.extra.length ? sec('En la app pero no en el informe', 'No cambio nada; revisa si son de otro mes o si faltan en la empresa.', `<ul class="simple">${p.extra.map((x) => `<li>${esc(x.number)} · ${esc(x.clientName)}<small>${date(x.date)} · ${money(x.net)}</small></li>`).join('')}</ul>`) : ''}
-      ${!nuevas.length && !distintas.length && !cobros.length ? '<div class="notice ok">Todo cuadra con el informe. No hay nada que cambiar. 🎉</div>' : ''}`;
+      ${!nuevas.length && !distintas.length && !cobros.length ? '<div class="notice ok">Todo cuadra con el informe. No hay nada que cambiar.</div>' : ''}`;
   };
 
   openModal({

@@ -365,6 +365,9 @@ export function stat(label, value, note = '', tone = '') {
   return `<div class="stat ${tone}"><div class="stat-label">${label}</div><div class="stat-value">${value}</div>${note ? `<div class="stat-note">${note}</div>` : ''}</div>`;
 }
 
+/** Punto con el color de la empresa (reemplaza los emojis 🎉/🌰). */
+export const coMark = (co) => `<span class="co-dot co-${co}" aria-hidden="true"></span>`;
+
 export function pill(text, tone = '') {
   return `<span class="pill ${tone}">${esc(text)}</span>`;
 }

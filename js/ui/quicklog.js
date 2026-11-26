@@ -6,17 +6,18 @@ import { addActivity } from '../domain/activities.js';
 import { parseNote } from '../domain/nlp.js';
 import { ACTIVE_COMPANY_IDS } from '../domain/schema.js';
 import { getState } from '../store/store.js';
-import { $, bindMoneyPreviews, esc, exec, field, money, openModal, readMoney, requestId, toast } from './dom.js';
+import { $, bindMoneyPreviews, coMark, esc, exec, field, money, openModal, readMoney, requestId, toast } from './dom.js';
+import { icon } from './icons.js';
 import { bindClientPicker, clientPicker, documentForm, paymentForm } from './forms.js';
 import { ui } from './state.js';
 
 const OUTCOMES = [
-  { key: 'compro', icon: '🛒', label: 'Visité · hizo pedido', type: 'visita', result: 'Hizo pedido' },
-  { key: 'no_compro', icon: '🚪', label: 'Visité · no compró', type: 'visita', result: 'No compró' },
-  { key: 'llamada', icon: '📞', label: 'Llamé · contestó', type: 'llamada', result: 'Contestó' },
-  { key: 'no_contesto', icon: '📵', label: 'No contestó', type: 'no_contactado', result: 'No contestó' },
-  { key: 'promesa', icon: '🤝', label: 'Prometió pagar', type: 'promesa', result: 'Promesa de pago' },
-  { key: 'pago', icon: '💵', label: 'Me pagó', type: 'visita', result: 'Recibí pago' },
+  { key: 'compro', icon: 'receipt', label: 'Visité · hizo pedido', type: 'visita', result: 'Hizo pedido' },
+  { key: 'no_compro', icon: 'x', label: 'Visité · no compró', type: 'visita', result: 'No compró' },
+  { key: 'llamada', icon: 'phone', label: 'Llamé · contestó', type: 'llamada', result: 'Contestó' },
+  { key: 'no_contesto', icon: 'phone', label: 'No contestó', type: 'no_contactado', result: 'No contestó' },
+  { key: 'promesa', icon: 'check', label: 'Prometió pagar', type: 'promesa', result: 'Promesa de pago' },
+  { key: 'pago', icon: 'cash', label: 'Me pagó', type: 'visita', result: 'Recibí pago' },
 ];
 
 const Speech = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
@@ -25,15 +26,15 @@ export function quickLogForm({ clientId = '' } = {}) {
   const s = getState();
   const co = ui.scope !== 'todas' ? ui.scope : '';
   const body = `${clientPicker({ selectedId: clientId, label: '¿Con quién?' })}
-    <div class="field full"><label>Empresa</label><div class="seg">${ACTIVE_COMPANY_IDS.map((c) => `<label><input type="radio" name="companyId" value="${c}" ${c === (co || 'nogal') ? 'checked' : ''}><span>${s.companies[c].icon} ${esc(s.companies[c].name)}</span></label>`).join('')}</div></div>
-    <div class="field full"><label>¿Qué pasó?</label><div class="outcomes">${OUTCOMES.map((o) => `<label class="outcome"><input type="radio" name="outcome" value="${o.key}"><span><b aria-hidden="true">${o.icon}</b>${o.label}</span></label>`).join('')}</div></div>
-    <div class="field full"><label for="ql-notes">Nota</label><div class="dictate"><textarea id="ql-notes" name="notes" rows="3" placeholder="Ej. prometió pagar el viernes 500 mil"></textarea>${Speech ? '<button type="button" class="btn btn-secondary mic" data-mic aria-label="Dictar nota">🎤 Dictar</button>' : ''}</div><small data-parse-hint></small></div>
+    <div class="field full"><label>Empresa</label><div class="seg">${ACTIVE_COMPANY_IDS.map((c) => `<label><input type="radio" name="companyId" value="${c}" ${c === (co || 'nogal') ? 'checked' : ''}><span>${coMark(c)}${esc(s.companies[c].name)}</span></label>`).join('')}</div></div>
+    <div class="field full"><label>¿Qué pasó?</label><div class="outcomes">${OUTCOMES.map((o) => `<label class="outcome"><input type="radio" name="outcome" value="${o.key}"><span><b aria-hidden="true">${icon(o.icon, { size: 18 })}</b>${o.label}</span></label>`).join('')}</div></div>
+    <div class="field full"><label for="ql-notes">Nota</label><div class="dictate"><textarea id="ql-notes" name="notes" rows="3" placeholder="Ej. prometió pagar el viernes 500 mil"></textarea>${Speech ? `<button type="button" class="btn btn-secondary mic" data-mic aria-label="Dictar nota">${icon('mic', { size: 16 })} Dictar</button>` : ''}</div><small data-parse-hint></small></div>
     <div class="grid2" data-promise hidden>${field({ name: 'promiseAmount', label: 'Valor que prometió', type: 'money' })}${field({ name: 'promiseDate', label: 'Fecha en que pagará', type: 'date' })}</div>
     <div class="grid2">${field({ name: 'nextDate', label: 'Próxima acción (opcional)', type: 'date' })}${field({ name: 'nextText', label: '¿Qué hacer?', placeholder: 'Ej. volver a llamar' })}</div>`;
   const rid = requestId();
   let recog = null;
   openModal({
-    title: '⚡ Registro rápido',
+    title: 'Registro rápido',
     subtitle: 'Un toque para el resultado. Puedes dictar la nota.',
     body,
     wide: true,
@@ -96,7 +97,7 @@ export function quickLogForm({ clientId = '' } = {}) {
           recog.onerror = (ev) => toast(ev.error === 'not-allowed' ? 'Permite el micrófono para dictar.' : 'No se pudo usar el dictado. Escribe la nota.', 'error');
           recog.onend = () => {
             recog = null;
-            btn.textContent = '🎤 Dictar';
+            btn.innerHTML = `${icon('mic', { size: 16 })} Dictar`;
             btn.classList.remove('recording');
           };
           recog.start();

@@ -5,7 +5,8 @@ import { allocationsFor, saleBalance } from '../domain/ledger.js';
 import { COMMISSION_STATUSES, DOC_KINDS, ORDER_STATUSES, PAYMENT_METHODS, QUOTE_STATUSES, SALE_STATUSES } from '../domain/schema.js';
 import { getState } from '../store/store.js';
 import { paidStamp } from './motion.js';
-import { empty, esc, money, pill } from './dom.js';
+import { coMark, empty, esc, money, pill } from './dom.js';
+import { icon } from './icons.js';
 import { ui } from './state.js';
 
 const S = () => getState();
@@ -27,7 +28,7 @@ export function salesResults(kind) {
     const bal = d.kind === 'venta' ? saleBalance(s, d) : null;
     return `<a class="card card-main" href="#/doc/${d.id}"><div class="card-title">${esc(d.number)} · ${esc(clientName(d.clientId))} ${pill(statusLabel(d), tone(d))}</div>
       <div class="card-sub"><span class="co-chip co-${d.companyId}">${esc(s.companies[d.companyId].short)}</span> ${formatDate(d.date)}${d.externalRef ? ` · Ref. ${esc(d.externalRef)}` : ''}${d.saleMode ? ` · ${d.saleMode === 'mayorista' ? 'Mayorista' : 'Normal'}` : ''}${d.legacy ? ' · migrado v1' : ''}</div>
-      <div class="card-meta"><span>Total <b>${money(d.totals.total)}</b></span>${bal !== null && d.status === 'emitida' ? `<span>${bal > 0 ? `Saldo <b>${money(bal)}</b> · vence ${formatDate(d.dueDate)}` : '✔ Pagada'}</span>` : ''}</div></a>`;
+      <div class="card-meta"><span>Total <b>${money(d.totals.total)}</b></span>${bal !== null && d.status === 'emitida' ? `<span>${bal > 0 ? `Saldo <b>${money(bal)}</b> · vence ${formatDate(d.dueDate)}` : `${icon('check', { size: 13 })} Pagada`}</span>` : ''}</div></a>`;
   }).join('')}</div>`;
 }
 
@@ -59,25 +60,30 @@ export function renderDocument(id) {
   const transLabel = { pendiente_confirmacion: 'Marcar pendiente de confirmación', confirmado: 'Confirmar pedido', en_preparacion: 'Marcar en preparación', cancelado: 'Cancelar', cotizado: 'Marcar como enviada', rechazada: 'Marcar rechazada' };
   const canEdit = (d.kind === 'cotizacion' && ['borrador', 'cotizado'].includes(d.status)) || (d.kind === 'pedido' && ['borrador', 'pendiente_confirmacion', 'confirmado', 'en_preparacion'].includes(d.status) && !s.dispatches.some((x) => x.documentId === d.id));
   const hasSale = derived.some((x) => x.kind === 'venta' && x.status !== 'anulada');
-  const actions = [
-    isSale && d.status === 'emitida' && bal > 0 ? `<button class="btn btn-primary" data-act="pay" data-doc="${d.id}">Registrar cobro</button>` : '',
+  // 3.13: una acción principal y dos de uso diario arriba; el resto va en "Más acciones".
+  const primary = [
+    isSale && d.status === 'emitida' && bal > 0 ? `<button class="btn btn-primary" data-act="pay" data-doc="${d.id}">${icon('cash', { size: 16 })} Registrar cobro</button>` : '',
     d.kind === 'cotizacion' && ['borrador', 'cotizado'].includes(d.status) ? `<button class="btn btn-primary" data-act="convert" data-doc="${d.id}" data-to="pedido">Convertir en pedido</button>` : '',
     d.kind === 'pedido' && d.status !== 'cancelado' && !hasSale ? `<button class="btn btn-primary" data-act="convert" data-doc="${d.id}" data-to="venta">Registrar venta / factura</button>` : '',
-    (d.kind === 'pedido' && ['confirmado', 'en_preparacion', 'despacho_parcial'].includes(d.status)) || (isSale && d.status === 'emitida' && !d.sourceId && pend.some((p) => p.pending > 0)) ? `<button class="btn btn-secondary" data-act="dispatch" data-doc="${d.id}">Registrar despacho</button>` : '',
+    (d.kind === 'pedido' && ['confirmado', 'en_preparacion', 'despacho_parcial'].includes(d.status)) || (isSale && d.status === 'emitida' && !d.sourceId && pend.some((p) => p.pending > 0)) ? `<button class="btn btn-secondary" data-act="dispatch" data-doc="${d.id}">${icon('package', { size: 16 })} Registrar despacho</button>` : '',
     d.kind === 'pedido' && d.status === 'despachado' ? `<button class="btn btn-secondary" data-act="deliver" data-doc="${d.id}">Confirmar entrega</button>` : '',
-    ...trans.map((t) => `<button class="btn ${t === 'cancelado' ? 'btn-danger' : 'btn-plain'}" data-act="status" data-doc="${d.id}" data-status="${t}">${transLabel[t] || t}</button>`),
+    `<button class="btn btn-secondary" data-act="doc-pdf" data-doc="${d.id}">${icon('file', { size: 16 })} PDF para enviar</button>`,
+    `<button class="btn btn-wa" data-act="share-quote" data-doc="${d.id}">${icon('message', { size: 16 })} WhatsApp</button>`,
+  ].filter(Boolean);
+  const more = [
+    ...trans.filter((t) => t !== 'cancelado').map((t) => `<button class="btn btn-plain" data-act="status" data-doc="${d.id}" data-status="${t}">${transLabel[t] || t}</button>`),
     canEdit ? `<button class="btn btn-plain" data-act="edit-doc" data-doc="${d.id}">Editar</button>` : '',
-    isSale && d.status === 'emitida' ? `<button class="btn btn-plain" data-act="due" data-doc="${d.id}">Cambiar vencimiento</button>` : '',
     isSale && d.status === 'emitida' ? `<button class="btn btn-plain" data-act="activity" data-client="${d.clientId}" data-doc="${d.id}">Gestión de cobro</button>` : '',
-    `<button class="btn btn-primary" data-act="doc-pdf" data-doc="${d.id}">📄 PDF para enviar</button>`,
-    d.kind !== 'cotizacion' && !['cancelado', 'anulada'].includes(d.status) ? `<button class="btn btn-secondary" data-act="repeat" data-doc="${d.id}">🔁 Repetir pedido</button>` : '',
-    `<button class="btn btn-wa" data-act="share-quote" data-doc="${d.id}">Enviar ${d.kind === 'cotizacion' ? 'cotización' : 'detalle'} por WhatsApp</button>`,
-    `<button class="btn btn-plain" data-act="wa" data-client="${d.clientId}" data-doc="${d.id}">Otro mensaje</button>`,
-    `<button class="btn btn-plain" data-act="print">Imprimir / PDF</button>`,
+    isSale && d.status === 'emitida' ? `<button class="btn btn-plain" data-act="due" data-doc="${d.id}">Cambiar vencimiento</button>` : '',
+    d.kind !== 'cotizacion' && !['cancelado', 'anulada'].includes(d.status) ? `<button class="btn btn-plain" data-act="repeat" data-doc="${d.id}">${icon('repeat', { size: 16 })} Repetir pedido</button>` : '',
+    `<button class="btn btn-plain" data-act="wa" data-client="${d.clientId}" data-doc="${d.id}">Otro mensaje de WhatsApp</button>`,
+    `<button class="btn btn-plain" data-act="print">Imprimir</button>`,
+    trans.includes('cancelado') ? `<button class="btn btn-danger" data-act="status" data-doc="${d.id}" data-status="cancelado">${transLabel.cancelado}</button>` : '',
     isSale && d.status === 'emitida' ? `<button class="btn btn-danger" data-act="void" data-doc="${d.id}">Anular venta</button>` : '',
-  ].filter(Boolean).join('');
+  ].filter(Boolean);
+  const actions = `${primary.join('')}${more.length ? `<details class="more-actions"><summary>${icon('grid', { size: 16 })} Más acciones</summary><div class="ma-body">${more.join('')}</div></details>` : ''}`;
   return `<div class="print-only print-head"><b>${esc(co.name)}</b><span>${esc(DOC_KINDS[d.kind])} ${esc(d.number)} · ${formatDate(d.date)}</span><span>Cliente: ${esc(client?.tradeName)}${client?.taxId ? ` · NIT ${esc(client.taxId)}` : ''}</span></div>
-  <div class="page-head"><div><p class="eyebrow"><a href="#/ventas?k=${d.kind}">${DOC_KINDS[d.kind]}s</a> · ${co.icon} ${esc(co.name)}</p><h1>${esc(d.number)} ${pill(statusLabel(d), tone(d))}</h1><p class="muted"><a href="#/cliente/${client?.id}">${esc(client?.tradeName)}</a> · ${formatDate(d.date)} ${esc(d.time)}${d.externalRef ? ` · Ref. ${esc(d.externalRef)}` : ''}</p></div></div>
+  <div class="page-head"><div><p class="eyebrow"><a href="#/ventas?k=${d.kind}">${DOC_KINDS[d.kind]}s</a> · ${coMark(co.id)}${esc(co.name)}</p><h1>${esc(d.number)} ${pill(statusLabel(d), tone(d))}</h1><p class="muted"><a href="#/cliente/${client?.id}">${esc(client?.tradeName)}</a> · ${formatDate(d.date)} ${esc(d.time)}${d.externalRef ? ` · Ref. ${esc(d.externalRef)}` : ''}</p></div></div>
   <div class="action-bar">${actions}</div>
   ${d.legacy ? '<div class="notice info">Documento migrado de la versión 1: el valor no tiene desglose de IVA y no genera comisión por venta.</div>' : ''}
   ${d.voided ? `<div class="notice warn">Anulada el ${formatDateTime(d.voided.at)}: ${esc(d.voided.reason)}</div>` : ''}

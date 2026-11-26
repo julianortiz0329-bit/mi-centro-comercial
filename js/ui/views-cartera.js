@@ -57,10 +57,11 @@ export function renderCartera(params) {
     return `${head}${paid.length ? `<div class="cards">${paid.map((r) => `<a class="card card-main" href="#/doc/${r.doc.id}"><div class="card-title">${esc(r.doc.number)} · ${esc(s.clients.find((c) => c.id === r.doc.clientId)?.tradeName)} ${pill('Pagada', 'ok')}</div><div class="card-sub">${formatDate(r.doc.date)} · ${money(r.doc.totals.total)}</div></a>`).join('')}</div>` : empty('📄', 'Sin cuentas pagadas aún', '')}`;
   }
   return `${head}
-  <div class="aging">${keys.map((k) => `<a href="#/cartera?bucket=${carteraQuery.bucket === k.key ? '' : k.key}" class="age ${carteraQuery.bucket === k.key ? 'active' : ''} ${k.key === 'por_vencer' ? '' : 'late'}"><small>${esc(k.label)}</small><b>${money(sumBy(k.key))}</b></a>`).join('')}</div>
+  <div class="aging">${keys.map((k) => `<a href="#/cartera?bucket=${carteraQuery.bucket === k.key ? '' : k.key}" class="age ${carteraQuery.bucket === k.key ? 'active' : ''} ${k.key === 'por_vencer' || !sumBy(k.key) ? 'zero' : 'late'}"><small>${esc(k.label)}</small><b>${money(sumBy(k.key))}</b></a>`).join('')}</div>
   <div class="toolbar"><div class="search"><input type="search" id="cart-q" placeholder="Cliente, número o referencia" value="${esc(carteraQuery.q)}" aria-label="Buscar en cartera"></div>
+    <details class="more-filters" ${carteraQuery.city || carteraQuery.minDays || carteraQuery.minValue ? 'open' : ''}><summary>Más filtros</summary><div class="mf-body">
     <select id="cart-city" aria-label="Ciudad"><option value="">Todas las ciudades</option>${cities.map((c) => `<option ${carteraQuery.city === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
     <input id="cart-days" type="number" min="0" placeholder="Mora mínima (días)" value="${esc(carteraQuery.minDays)}" aria-label="Mora mínima">
-    <input id="cart-min" type="number" min="0" placeholder="Saldo mínimo" value="${esc(carteraQuery.minValue)}" aria-label="Saldo mínimo"></div>
+    <input id="cart-min" type="number" min="0" placeholder="Saldo mínimo" value="${esc(carteraQuery.minValue)}" aria-label="Saldo mínimo"></div></details></div>
   <div id="cartera-results">${carteraResults()}</div>`;
 }

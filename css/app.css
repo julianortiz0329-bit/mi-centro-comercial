@@ -1500,3 +1500,85 @@ body.discreet :is(.mo-list .mo-amt, .mo-bar-v, .mo-today small, .mo-card .ale-ma
 :root:is([data-palette="salvia"], [data-palette="arena"], [data-palette="bruma"]) :is(.client-card, .quick-tile, .menu-tile) { transition: transform .18s cubic-bezier(.2, .8, .2, 1), box-shadow .2s; }
 :root:is([data-palette="salvia"], [data-palette="arena"], [data-palette="bruma"]) :is(.client-card, .quick-tile, .menu-tile):active { transform: scale(0.985); transition-duration: .08s; }
 
+
+/* ===================== Pulido 3.13 (informe de diseño) ===================== */
+/* Títulos: la etiqueta pequeña de encima pasa a ser un subtítulo debajo del título. */
+.page-head :is(div:has(> h1)) { display: flex; flex-direction: column; }
+.page-head :is(div:has(> h1)) > * { order: 3; }
+.page-head :is(div:has(> h1)) > h1 { order: 1; }
+:root:root .page-head :is(div:has(> h1)) > .eyebrow { order: 2; margin: 4px 0 0; font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--fg-muted); }
+.page-head :is(div:has(> h1)) > .eyebrow a { color: inherit; }
+:root:root .page-head.greet :is(div:has(> h1)) > .eyebrow { font-size: 14.5px; }
+
+/* Marca de empresa: un punto de color en vez de emoji. */
+.co-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--nogal); margin-right: 6px; vertical-align: 0.05em; flex: 0 0 auto; }
+.co-dot.co-puntazo { background: var(--puntazo); }
+.co-dot.co-pethome { background: var(--pethome); }
+.co-chip .co-dot { width: 6px; height: 6px; margin-right: 4px; vertical-align: 0.12em; }
+
+/* Íconos de línea en el menú Más, la agenda y la línea de tiempo. */
+.menu-tile .mt-ico { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--primary-soft); color: var(--primary); flex: 0 0 auto; font-size: 0; }
+.ag-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--primary-soft); color: var(--primary); font-size: 0; flex: 0 0 auto; }
+.tl-icon { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--surface-muted); color: var(--fg-muted); font-size: 0; }
+.proj.ok { display: flex; align-items: center; gap: 8px; }
+
+/* Agenda: tarjetas blancas; lo vencido se nota en el ícono y en la fecha, sin bloques rojos ni franjas. */
+.agenda-item, .agenda-item.late, .agenda-item.today { border: 1px solid var(--border); border-radius: 16px; background: var(--surface); padding: 12px; }
+.agenda-item.late .ag-icon { background: var(--negative-soft); color: var(--negative); }
+.agenda-item.today .ag-icon { background: var(--warning-soft); color: var(--warning); }
+.agenda-item.late .ag-meta:first-of-type { color: var(--negative); }
+.agenda { display: grid; gap: 8px; }
+
+/* Botones y filtros con tamaño cómodo para el dedo (mínimo 40 px). */
+.btn-xs { min-height: 40px; padding: 8px 12px; font-size: 13px; border-radius: 11px; }
+.chip { min-height: 40px; display: inline-flex; align-items: center; gap: 4px; }
+
+/* Cartera: los rangos en $0 no se pintan de rojo; los filtros extra van plegados. */
+.age.zero b { color: var(--fg-muted); }
+.more-filters { flex-basis: 100%; }
+.more-filters > summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--primary); padding: 8px 2px; min-height: 40px; display: flex; align-items: center; }
+.more-filters .mf-body { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+.more-filters .mf-body > * { flex: 1 1 150px; }
+
+/* Contraste mínimo AA en etiquetas pequeñas (Salvia, Arena, Bruma). */
+:root:is([data-palette="salvia"], [data-palette="arena"], [data-palette="bruma"]):not([data-theme="dark"]) { --negative: #a3402f; --positive: #2a6c4b; --warning: #855a0b; }
+@media (prefers-color-scheme: dark) { :root:is([data-palette="salvia"], [data-palette="arena"], [data-palette="bruma"]):not([data-theme="light"]) { --negative: #f0a196; --positive: #8fd3ab; --warning: #e6c27a; } }
+:root:is([data-palette="salvia"], [data-palette="arena"], [data-palette="bruma"]) .acard.t-gray { --t: var(--fg-muted); }
+:root:is([data-palette="salvia"], [data-palette="arena"], [data-palette="bruma"]):not([data-theme="dark"]) .co-chip.co-puntazo { color: #9a3c29; }
+.legend-row, .legend-row .muted, .swipe-hint { color: var(--fg-muted); }
+/* Detalle de documento: acciones agrupadas. */
+.action-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.action-bar > .btn { display: inline-flex; align-items: center; gap: 6px; }
+.more-actions { flex-basis: 100%; }
+.more-actions > summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); font-weight: 600; font-size: 14px; cursor: pointer; }
+.more-actions > summary::-webkit-details-marker { display: none; }
+.more-actions[open] > summary { background: var(--primary-soft); color: var(--primary); border-color: transparent; }
+.more-actions .ma-body { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 8px; margin-top: 8px; }
+.more-actions .ma-body .btn { justify-content: flex-start; display: inline-flex; align-items: center; gap: 6px; }
+/* Productos: lista compacta, una fila por producto. */
+.product-list { display: grid; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-card); overflow: hidden; }
+.product-row + .product-row { border-top: 1px solid var(--border); }
+.product-row.inactive { opacity: .6; }
+.pr-btn { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 60px; padding: 12px 14px; border: 0; background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.pr-btn:active { background: var(--surface-muted); }
+@media (hover: hover) and (pointer: fine) { .pr-btn:hover { background: var(--surface-muted); } }
+.pr-main { display: grid; gap: 2px; min-width: 0; }
+.pr-main b { font-weight: 600; font-size: 14.5px; line-height: 1.3; }
+.pr-main small, .pr-price small { color: var(--fg-muted); font-size: 12px; }
+.pr-note { color: var(--warning) !important; display: flex; gap: 4px; align-items: center; }
+.pr-price { display: grid; text-align: right; flex: 0 1 auto; max-width: 46%; font-variant-numeric: tabular-nums; }
+.pr-main { flex: 1 1 auto; }
+.pr-price b { font-weight: 650; font-size: 15px; }
+body.discreet .pr-price { filter: blur(7px); }
+/* Tus ingresos del mes. */
+.income .income-total { margin: 2px 0 10px; font-size: 30px; font-weight: 700; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
+.income-rows { list-style: none; margin: 0 0 8px; padding: 0; }
+.income-rows li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+.income-rows li > span { display: flex; align-items: center; flex-wrap: wrap; gap: 0 6px; min-width: 0; }
+.income-rows li > span .ico { color: var(--primary); }
+.income-rows small { flex-basis: 100%; color: var(--fg-muted); font-size: 12px; padding-left: 14px; }
+.income-rows b { font-variant-numeric: tabular-nums; font-weight: 650; }
+body.discreet :is(.income-total, .income-rows b) { filter: blur(7px); }
+.ale-card .ale-paw { color: #ffffff; }
+.outcome b .ico { color: var(--primary); }
+:root:is([data-palette="salvia"], [data-palette="arena"], [data-palette="bruma"]):not([data-theme="dark"]) { --violet: #65479d; }
